@@ -112,7 +112,7 @@ function renderTraining() {
 
 function goRecord(partKey, date) {
   date = date || formatDate(new Date())
-  const part = getPart(partKey)
+  const part = getPartWithCustom(partKey)
   const saved = (getDayRecords(date) || {})[partKey] || {}
   const values = {}
 
@@ -144,13 +144,45 @@ function goRecord(partKey, date) {
     `).join('')
   }
 
+  const customItems = getCustomItems()[partKey] || []
+  const hasCustomItems = customItems.length > 0
+
   const html = `
     <div class="container record-page">
       <div class="card">
         ${formHtml}
       </div>
+      <div id="edit-section" style="display:none;">
+        <div class="card" style="border:2px solid #07c160;">
+          <div style="font-weight:bold;margin-bottom:8px;">新增项目</div>
+          ${partKey === 'rehab' ? `
+            <div style="margin-bottom:8px;">
+              <select id="custom-group-select" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:4px;font-size:16px;">
+                ${part.groups.map(g => `<option value="${g.group}">${g.group}</option>`).join('')}
+                <option value="自定义">自定义</option>
+              </select>
+            </div>
+          ` : ''}
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="custom-item-input" placeholder="输入项目名称" style="flex:1;padding:8px;border:1px solid #ccc;border-radius:4px;font-size:16px;">
+            <button class="btn-primary" style="width:auto;margin:0;padding:8px 16px;" onclick="addCustomItemToUI('${partKey}', '${date}')">添加</button>
+          </div>
+          ${hasCustomItems ? `
+            <div style="margin-top:12px;border-top:1px solid #eee;padding-top:8px;">
+              <div style="color:#666;font-size:14px;margin-bottom:4px;">已添加的自定义项目：</div>
+              ${customItems.map(i => `
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;">
+                  <span>${i.label}</span>
+                  <button onclick="deleteCustomItemFromUI('${partKey}', '${i.key}', '${date}')" style="background:#ff4d4f;color:#fff;border:none;border-radius:4px;padding:4px 8px;cursor:pointer;font-size:12px;">删除</button>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+      </div>
       <button class="btn-primary" onclick="saveRecord('${partKey}', '${date}')">保存</button>
       <button class="btn-secondary" onclick="clearRecord('${partKey}')">清空</button>
+      <button class="btn-edit" onclick="toggleEdit()">编辑</button>
       <button class="btn-secondary" onclick="goBack()">返回</button>
     </div>
   `
@@ -158,8 +190,41 @@ function goRecord(partKey, date) {
   setHeader(`训练记录 · ${part.label}`, true)
 }
 
+function toggleEdit() {
+  const section = document.getElementById('edit-section')
+  if (section) {
+    section.style.display = section.style.display === 'none' ? 'block' : 'none'
+  }
+}
+
+function addCustomItemToUI(partKey, date) {
+  const input = document.getElementById('custom-item-input')
+  const label = input.value.trim()
+  if (!label) {
+    alert('请输入项目名称')
+    return
+  }
+
+  let group = null
+  if (partKey === 'rehab') {
+    const select = document.getElementById('custom-group-select')
+    group = select ? select.value : '自定义'
+  }
+
+  addCustomItemToPart(partKey, label, group)
+  goRecord(partKey, date)
+  document.getElementById('edit-section').style.display = 'block'
+}
+
+function deleteCustomItemFromUI(partKey, itemKey, date) {
+  if (!confirm('确定删除此自定义项目？（已有记录数据会保留，但不再显示）')) return
+  removeCustomItem(partKey, itemKey)
+  goRecord(partKey, date)
+  document.getElementById('edit-section').style.display = 'block'
+}
+
 function saveRecord(partKey, date) {
-  const part = getPart(partKey)
+  const part = getPartWithCustom(partKey)
   const values = {}
 
   if (partKey === 'rehab') {
@@ -228,10 +293,10 @@ function renderCalendar() {
       <div class="card days-grid">
         ${days.map(d => d.empty
           ? `<div class="day-cell empty"></div>`
-          : `<div class="day-cell" onclick="goDay('${d.date}')">
-               <span class="day-num">${d.day}</span>
-               <div class="marks">${d.marks}</div>
-             </div>`
+          : `<div class="day-cell" onclick="backStack.push(renderCalendar); goDay('${d.date}')">
+              <span class="day-num">${d.day}</span>
+              <div class="marks">${d.marks}</div>
+            </div>`
         ).join('')}
       </div>
     </div>
@@ -243,24 +308,17 @@ function renderCalendar() {
 
 function prevMonth() {
   state.month--
-  if (state.month < 1) {
-    state.month = 12
-    state.year--
-  }
+  if (state.month < 1) { state.month = 12; state.year-- }
   renderCalendar()
 }
 
 function nextMonth() {
   state.month++
-  if (state.month > 12) {
-    state.month = 1
-    state.year++
-  }
+  if (state.month > 12) { state.month = 1; state.year++ }
   renderCalendar()
 }
 
 function goDay(date) {
-  backStack.push(() => renderCalendar())
   const records = getDayRecords(date) || {}
   const parts = []
 
@@ -280,13 +338,17 @@ function goDay(date) {
         parts.push({ key: p.key, label: p.label, isRehab: true, groups })
       }
     } else {
-      const items = p.items.map(i => {
+      const partWithCustom = getPartWithCustom(p.key)
+      const items = partWithCustom.items.map(i => {
         const value = typeof saved[i.key] === 'number' ? saved[i.key] : 0
         return { ...i, value, show: value > 0 ? value : '—' }
       })
       parts.push({ key: p.key, label: p.label, isRehab: false, items })
     }
   })
+
+  const today = formatDate(new Date())
+  const isPastDate = date < today
 
   const html = `
     <div class="container">
@@ -319,6 +381,7 @@ function goDay(date) {
           </div>
         `).join('')}
       </div>
+      ${isPastDate ? `<button class="btn-backfill" onclick="renderAddTask('${date}')">📝 新增运动（补录）</button>` : ''}
       <button class="btn-secondary" onclick="renderCalendar()">返回日历</button>
     </div>
   `
@@ -411,7 +474,6 @@ function init() {
   initUser()
   renderTraining()
 
-  // 适配安卓侧滑返回 / 系统返回键
   if (window.Capacitor && window.Capacitor.Plugins.App) {
     window.Capacitor.Plugins.App.addListener('backButton', () => {
       if (backStack.length > 0) {

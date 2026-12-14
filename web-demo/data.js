@@ -129,6 +129,57 @@ const PARTS = [
   }
 ]
 
+const CUSTOM_ITEMS_KEY = 'custom_items'
+
+function getCustomItems() {
+  const raw = localStorage.getItem(CUSTOM_ITEMS_KEY)
+  return raw ? JSON.parse(raw) : {}
+}
+
+function saveCustomItems(items) {
+  localStorage.setItem(CUSTOM_ITEMS_KEY, JSON.stringify(items))
+}
+
+function getPartWithCustom(partKey) {
+  const part = getPart(partKey)
+  if (!part) return null
+  const custom = getCustomItems()
+  const customItems = custom[partKey] || []
+
+  if (partKey === 'rehab') {
+    const groups = part.groups.map(g => ({ ...g, items: [...g.items] }))
+    if (customItems.length > 0) {
+      const existingGroup = groups.find(g => g.group === '自定义')
+      if (existingGroup) {
+        existingGroup.items = [...existingGroup.items, ...customItems]
+      } else {
+        groups.push({ group: '自定义', items: [...customItems] })
+      }
+    }
+    return { ...part, groups }
+  } else {
+    return { ...part, items: [...part.items, ...customItems] }
+  }
+}
+
+function addCustomItemToPart(partKey, label, group) {
+  const custom = getCustomItems()
+  if (!custom[partKey]) custom[partKey] = []
+  const key = 'custom_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)
+  const item = { key, label }
+  if (partKey === 'rehab' && group) item.group = group
+  custom[partKey].push(item)
+  saveCustomItems(custom)
+  return item
+}
+
+function removeCustomItem(partKey, itemKey) {
+  const custom = getCustomItems()
+  if (!custom[partKey]) return
+  custom[partKey] = custom[partKey].filter(i => i.key !== itemKey)
+  saveCustomItems(custom)
+}
+
 function getPart(key) {
   return PARTS.find(p => p.key === key) || null
 }
