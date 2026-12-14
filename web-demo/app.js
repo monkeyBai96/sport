@@ -84,6 +84,13 @@ let state = {
   month: new Date().getMonth() + 1
 }
 
+let backStack = []
+
+function goBack() {
+  const fn = backStack.pop()
+  if (fn) fn()
+}
+
 function setHeader(title, showBack) {
   $('#header-title').textContent = title
   const back = $('#header-back')
@@ -110,223 +117,82 @@ function renderTraining() {
   setActiveTab('training')
 }
 
-function goRecord(partKey, date) {
-  date = date || formatDate(new Date())
-  const part = getPartWithCustom(partKey)
-  const saved = (getDayRecords(date) || {})[partKey] || {}
-  const values = {}
-
-  if (partKey === 'rehab') {
-    part.groups.forEach(g => g.items.forEach(i => values[i.key] = saved[i.key] === true))
-  } else {
-    part.items.forEach(i => values[i.key] = typeof saved[i.key] === 'number' ? saved[i.key] : 0)
-  }
-
-  let formHtml
-  if (partKey === 'rehab') {
-    formHtml = part.groups.map(g => `
-      <div class="rehab-group">
-        <div class="group-title">${g.group}</div>
-        ${g.items.map(i => `
-          <label class="switch-row">
-            <span>${i.label}</span>
-            <input type="checkbox" data-key="${i.key}" ${values[i.key] ? 'checked' : ''}>
-          </label>
-        `).join('')}
-      </div>
-    `).join('')
-  } else {
-    formHtml = part.items.map(i => `
-      <div class="list-item">
-        <span class="label">${i.label} ${part.mark}</span>
-        <input type="number" min="0" data-key="${i.key}" value="${values[i.key] || ''}" placeholder="0">
-      </div>
-    `).join('')
-  }
-
-  const customItems = getCustomItems()[partKey] || []
-  const hasCustomItems = customItems.length > 0
-
-  const html = `
-    <div class="container record-page">
-      <div class="card">
-        ${formHtml}
-      </div>
-      <div id="edit-section" style="display:none;">
-        <div class="card" style="border:2px solid #07c160;">
-          <div style="font-weight:bold;margin-bottom:8px;">新增项目</div>
-          ${partKey === 'rehab' ? `
-            <div style="margin-bottom:8px;">
-              <select id="custom-group-select" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:4px;font-size:16px;">
-                ${part.groups.map(g => `<option value="${g.group}">${g.group}</option>`).join('')}
-                <option value="自定义">自定义</option>
-              </select>
-            </div>
-          ` : ''}
-          <div style="display:flex;gap:8px;">
-            <input type="text" id="custom-item-input" placeholder="输入项目名称" style="flex:1;padding:8px;border:1px solid #ccc;border-radius:4px;font-size:16px;">
-            <button class="btn-primary" style="width:auto;margin:0;padding:8px 16px;" onclick="addCustomItemToUI('${partKey}', '${date}')">添加</button>
-          </div>
-          ${hasCustomItems ? `
-            <div style="margin-top:12px;border-top:1px solid #eee;padding-top:8px;">
-              <div style="color:#666;font-size:14px;margin-bottom:4px;">已添加的自定义项目：</div>
-              ${customItems.map(i => `
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;">
-                  <span>${i.label}</span>
-                  <button onclick="deleteCustomItemFromUI('${partKey}', '${i.key}', '${date}')" style="background:#ff4d4f;color:#fff;border:none;border-radius:4px;padding:4px 8px;cursor:pointer;font-size:12px;">删除</button>
-                </div>
-              `).join('')}
-            </div>
-          ` : ''}
-        </div>
-      </div>
-      <button class="btn-primary" onclick="saveRecord('${partKey}', '${date}')">保存</button>
-      <button class="btn-secondary" onclick="clearRecord('${partKey}')">清空</button>
-      <button class="btn-edit" onclick="toggleEdit()">编辑</button>
-      <button class="btn-secondary" onclick="goBack()">返回</button>
-    </div>
-  `
-  $('#main').innerHTML = html
-  setHeader(`训练记录 · ${part.label}`, true)
-}
-
-function toggleEdit() {
-  const section = document.getElementById('edit-section')
-  if (section) {
-    section.style.display = section.style.display === 'none' ? 'block' : 'none'
-  }
-}
-
-function addCustomItemToUI(partKey, date) {
-  const input = document.getElementById('custom-item-input')
-  const label = input.value.trim()
-  if (!label) {
-    alert('请输入项目名称')
-    return
-  }
-
-  let group = null
-  if (partKey === 'rehab') {
-    const select = document.getElementById('custom-group-select')
-    group = select ? select.value : '自定义'
-  }
-
-  addCustomItemToPart(partKey, label, group)
-  goRecord(partKey, date)
-  document.getElementById('edit-section').style.display = 'block'
-}
-
-function deleteCustomItemFromUI(partKey, itemKey, date) {
-  if (!confirm('确定删除此自定义项目？（已有记录数据会保留，但不再显示）')) return
-  removeCustomItem(partKey, itemKey)
-  goRecord(partKey, date)
-  document.getElementById('edit-section').style.display = 'block'
-}
-
-function saveRecord(partKey, date) {
-  const part = getPartWithCustom(partKey)
-  const values = {}
-
-  if (partKey === 'rehab') {
-    part.groups.forEach(g => g.items.forEach(i => {
-      const el = $(`input[data-key="${i.key}"]`)
-      values[i.key] = el ? el.checked : false
-    }))
-  } else {
-    part.items.forEach(i => {
-      const el = $(`input[data-key="${i.key}"]`)
-      let v = parseInt(el ? el.value : '0', 10)
-      if (isNaN(v) || v < 0) v = 0
-      values[i.key] = v
-    })
-  }
-
-  setDayRecord(date, partKey, values)
-  goBack()
-}
-
-function clearRecord(partKey) {
-  if (partKey === 'rehab') {
-    document.querySelectorAll('#main input[type="checkbox"]').forEach(el => el.checked = false)
-  } else {
-    document.querySelectorAll('#main input[type="number"]').forEach(el => el.value = '')
-  }
-}
-
-let backStack = []
-
-function goBack() {
-  if (backStack.length > 0) {
-    const fn = backStack.pop()
-    fn()
-  } else {
-    renderTraining()
-  }
-}
-
 function renderCalendar() {
-  const firstDay = new Date(state.year, state.month - 1, 1).getDay()
-  const lastDate = new Date(state.year, state.month, 0).getDate()
-  const days = []
+  backStack = []
+  const { year, month } = state
+  const firstDay = new Date(year, month - 1, 1).getDay()
+  const daysInMonth = new Date(year, month, 0).getDate()
+  const today = formatDate(new Date())
 
-  for (let i = 0; i < firstDay; i++) days.push({ empty: true })
-  for (let d = 1; d <= lastDate; d++) {
-    const date = `${state.year}-${String(state.month).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-    const dayRecords = getDayRecords(date) || {}
-    const marks = PARTS
-      .filter(p => hasValues(dayRecords[p.key]))
-      .map(p => `<span class="mark ${p.bold ? 'bold' : ''}">${p.mark}</span>`)
-      .join('')
-    days.push({ day: d, date, marks })
+  let calHtml = ''
+  for (let i = 0; i < firstDay; i++) {
+    calHtml += '<div class="cal-day empty"></div>'
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const date = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    const records = getDayRecords(date)
+    let dots = ''
+    if (records) {
+      PARTS.forEach(p => {
+        if (records[p.key] && hasValues(records[p.key])) {
+          const cls = p.bold ? 'dot bold' : 'dot'
+          dots += `<span class="${cls}">${p.mark}</span>`
+        }
+      })
+    }
+    const isToday = date === today
+    calHtml += `
+      <div class="cal-day ${isToday ? 'today' : ''}" onclick="goDay('${date}')">
+        <span class="day-num">${d}</span>
+        <div class="dots">${dots}</div>
+      </div>
+    `
   }
 
   const html = `
     <div class="container">
-      <div class="card calendar-header">
-        <span class="nav-btn" onclick="prevMonth()">‹</span>
-        <span class="month-title">${state.year}年${state.month}月</span>
-        <span class="nav-btn" onclick="nextMonth()">›</span>
-      </div>
-      <div class="card weekdays">
-        ${['日','一','二','三','四','五','六'].map(w => `<span>${w}</span>`).join('')}
-      </div>
-      <div class="card days-grid">
-        ${days.map(d => d.empty
-          ? `<div class="day-cell empty"></div>`
-          : `<div class="day-cell" onclick="backStack.push(renderCalendar); goDay('${d.date}')">
-              <span class="day-num">${d.day}</span>
-              <div class="marks">${d.marks}</div>
-            </div>`
-        ).join('')}
+      <div class="card">
+        <div class="cal-header">
+          <button class="cal-nav" onclick="changeMonth(-1)">‹</button>
+          <span>${year}年${month}月</span>
+          <button class="cal-nav" onclick="changeMonth(1)">›</button>
+        </div>
+        <div class="cal-weekdays">
+          <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+        </div>
+        <div class="cal-grid">${calHtml}</div>
       </div>
     </div>
   `
   $('#main').innerHTML = html
-  setHeader('日历', false)
+  setHeader('训练记录', false)
   setActiveTab('calendar')
 }
 
-function prevMonth() {
-  state.month--
-  if (state.month < 1) { state.month = 12; state.year-- }
-  renderCalendar()
-}
-
-function nextMonth() {
-  state.month++
-  if (state.month > 12) { state.month = 1; state.year++ }
+function changeMonth(delta) {
+  state.month += delta
+  if (state.month > 12) {
+    state.month = 1
+    state.year++
+  } else if (state.month < 1) {
+    state.month = 12
+    state.year--
+  }
   renderCalendar()
 }
 
 function goDay(date) {
+  backStack.push(() => renderCalendar())
   const records = getDayRecords(date) || {}
   const parts = []
 
   PARTS.forEach(p => {
-    if (!hasValues(records[p.key])) return
     const saved = records[p.key]
+    if (!saved || !hasValues(saved)) return
+
     if (p.key === 'rehab') {
-      const groups = p.groups
+      const partWithCustom = getPartWithCustom(p.key)
+      const groups = partWithCustom.groups
         .map(g => {
           const items = g.items
             .filter(i => saved[i.key] === true)
@@ -346,9 +212,6 @@ function goDay(date) {
       parts.push({ key: p.key, label: p.label, isRehab: false, items })
     }
   })
-
-  const today = formatDate(new Date())
-  const isPastDate = date < today
 
   const html = `
     <div class="container">
@@ -381,8 +244,7 @@ function goDay(date) {
           </div>
         `).join('')}
       </div>
-      ${isPastDate ? `<button class="btn-backfill" onclick="renderAddTask('${date}')">📝 新增运动（补录）</button>` : ''}
-      <button class="btn-secondary" onclick="renderCalendar()">返回日历</button>
+      <button class="btn-secondary" onclick="renderCalendar()">返回</button>
     </div>
   `
   $('#main').innerHTML = html
@@ -411,6 +273,127 @@ function renderAddTask(date) {
 function editDayPart(partKey, date) {
   backStack.push(() => goDay(date))
   goRecord(partKey, date)
+}
+
+function goRecord(partKey, date) {
+  date = date || formatDate(new Date())
+  const part = getPartWithCustom(partKey)
+  const saved = (getDayRecords(date) || {})[partKey] || {}
+  const values = {}
+
+  if (partKey === 'rehab') {
+    part.groups.forEach(g => g.items.forEach(i => values[i.key] = saved[i.key] === true))
+  } else {
+    part.items.forEach(i => values[i.key] = typeof saved[i.key] === 'number' ? saved[i.key] : 0)
+  }
+
+  let formHtml
+  if (partKey === 'rehab') {
+    formHtml = part.groups.map(g => `
+      <div class="rehab-group">
+        <div class="group-title">${g.group}</div>
+        ${g.items.map(i => `
+          <label class="switch-row">
+            <span>${i.label}</span>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <input type="checkbox" data-key="${i.key}" ${values[i.key] ? 'checked' : ''}>
+              ${i.key.startsWith('custom_') ? `<button type="button" class="btn-delete-item" onclick="deleteItemAndRefresh('${partKey}', '${i.key}', '${date}')" style="background:#ff4d4f;color:white;border:none;border-radius:4px;padding:2px 8px;font-size:12px;cursor:pointer;">删除</button>` : ''}
+            </div>
+          </label>
+        `).join('')}
+      </div>
+    `).join('')
+  } else {
+    formHtml = part.items.map(i => `
+      <div class="list-item">
+        <span class="label">${i.label} ${part.mark}</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <input type="number" min="0" data-key="${i.key}" value="${values[i.key] || ''}" placeholder="0">
+          ${i.key.startsWith('custom_') ? `<button type="button" class="btn-delete-item" onclick="deleteItemAndRefresh('${partKey}', '${i.key}', '${date}')" style="background:#ff4d4f;color:white;border:none;border-radius:4px;padding:4px 8px;font-size:12px;cursor:pointer;">删除</button>` : ''}
+        </div>
+      </div>
+    `).join('')
+  }
+
+  const html = `
+    <div class="container record-page">
+      <div class="card">
+        ${formHtml}
+      </div>
+      <div class="card" style="border:2px solid #07c160;">
+        <div style="font-weight:bold;margin-bottom:8px;">新增项目</div>
+        ${partKey === 'rehab' ? `
+          <div style="margin-bottom:8px;">
+            <label style="font-size:14px;color:#666;">选择类型：</label>
+            <select id="custom-group-select" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:4px;font-size:16px;">
+              ${part.groups.map(g => `<option value="${g.group}">${g.group}</option>`).join('')}
+            </select>
+          </div>
+        ` : ''}
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="custom-item-input" placeholder="输入项目名称" style="flex:1;padding:8px;border:1px solid #ccc;border-radius:4px;font-size:16px;">
+          <button class="btn-primary" style="width:auto;margin:0;padding:8px 16px;" onclick="addCustomItemToUI('${partKey}', '${date}')">添加</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn-secondary" onclick="goBack()">取消</button>
+        <button class="btn-primary" onclick="saveRecord('${partKey}', '${date}')">保存</button>
+      </div>
+    </div>
+  `
+  $('#main').innerHTML = html
+  setHeader(`${part.label} ${part.mark}`, true)
+}
+
+function deleteItemAndRefresh(partKey, itemKey, date) {
+  if (!confirm('确定要删除这个项目吗？')) return
+  removeCustomItem(partKey, itemKey)
+  // 同时从已保存的记录中删除这个条目
+  const records = getRecords()
+  if (records[date] && records[date][partKey]) {
+    delete records[date][partKey][itemKey]
+    saveRecords(records)
+  }
+  // 刷新当前页面
+  goRecord(partKey, date)
+}
+
+function addCustomItemToUI(partKey, date) {
+  const labelInput = $('#custom-item-input')
+  const label = labelInput.value.trim()
+  if (!label) {
+    alert('请输入项目名称')
+    return
+  }
+
+  let group = null
+  if (partKey === 'rehab') {
+    const groupSelect = $('#custom-group-select')
+    group = groupSelect.value
+  }
+
+  addCustomItemToPart(partKey, label, group)
+  // 刷新当前页面以显示新项目
+  goRecord(partKey, date)
+}
+
+function saveRecord(partKey, date) {
+  const values = {}
+  const inputs = document.querySelectorAll('[data-key]')
+  const part = getPart(partKey)
+
+  if (partKey === 'rehab') {
+    inputs.forEach(input => {
+      values[input.dataset.key] = input.checked
+    })
+  } else {
+    inputs.forEach(input => {
+      values[input.dataset.key] = input.value ? parseInt(input.value) : 0
+    })
+  }
+
+  setDayRecord(date, partKey, values)
+  goBack()
 }
 
 function renderProfile() {

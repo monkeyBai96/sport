@@ -64,7 +64,8 @@ const PARTS = [
       { key: 'upperAbs', label: '上腹' },
       { key: 'lowerAbs', label: '下腹' },
       { key: 'erector', label: '竖脊肌' },
-      { key: 'oblique', label: '侧腹/腰方肌' }
+      { key: 'oblique', label: '侧腹/腰方肌' },
+      { key: 'serratusH', label: '前锯肌H' }
     ]
   },
   {
@@ -148,14 +149,17 @@ function getPartWithCustom(partKey) {
 
   if (partKey === 'rehab') {
     const groups = part.groups.map(g => ({ ...g, items: [...g.items] }))
-    if (customItems.length > 0) {
-      const existingGroup = groups.find(g => g.group === '自定义')
-      if (existingGroup) {
-        existingGroup.items = [...existingGroup.items, ...customItems]
+    // 将自定义项目按group属性分配到对应的组
+    customItems.forEach(item => {
+      const targetGroup = item.group || groups[0].group
+      const group = groups.find(g => g.group === targetGroup)
+      if (group) {
+        group.items.push(item)
       } else {
-        groups.push({ group: '自定义', items: [...customItems] })
+        // 如果找不到对应组，添加到第一个组
+        groups[0].items.push(item)
       }
-    }
+    })
     return { ...part, groups }
   } else {
     return { ...part, items: [...part.items, ...customItems] }
