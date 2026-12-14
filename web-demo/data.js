@@ -65,7 +65,7 @@ const PARTS = [
       { key: 'lowerAbs', label: '下腹' },
       { key: 'erector', label: '竖脊肌' },
       { key: 'oblique', label: '侧腹/腰方肌' },
-      { key: 'serratusH', label: '前锯肌H' }
+      { key: 'serratusH', label: '前锯肌' }
     ]
   },
   {

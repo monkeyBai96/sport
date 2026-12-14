@@ -303,7 +303,7 @@ function renderRecordForm(partKey, date) {
           <label class="switch-row">
             <span>${i.label}</span>
             <div style="display:flex;align-items:center;gap:8px;">
-              <input type="checkbox" data-key="${i.key}" ${values[i.key] ? 'checked' : ''} ${editingMode ? '' : 'disabled'}>
+              <input type="checkbox" data-key="${i.key}" ${values[i.key] ? 'checked' : ''}>
               ${editingMode && i.key.startsWith('custom_') ? `<button type="button" class="btn-delete-item" onclick="deleteItemAndRefresh('${partKey}', '${i.key}', '${date}')" style="background:#ff4d4f;color:white;border:none;border-radius:4px;padding:2px 8px;font-size:12px;cursor:pointer;">❌</button>` : ''}
             </div>
           </label>
@@ -315,7 +315,7 @@ function renderRecordForm(partKey, date) {
       <div class="list-item">
         <span class="label">${i.label} ${part.mark}</span>
         <div style="display:flex;align-items:center;gap:8px;">
-          <input type="number" min="0" data-key="${i.key}" value="${values[i.key] || ''}" placeholder="0" ${editingMode ? '' : 'readonly'}>
+          <input type="number" min="0" data-key="${i.key}" value="${values[i.key] || ''}" placeholder="0">
           ${editingMode && i.key.startsWith('custom_') ? `<button type="button" class="btn-delete-item" onclick="deleteItemAndRefresh('${partKey}', '${i.key}', '${date}')" style="background:#ff4d4f;color:white;border:none;border-radius:4px;padding:4px 8px;font-size:12px;cursor:pointer;">❌</button>` : ''}
         </div>
       </div>
@@ -469,58 +469,6 @@ function saveRecord(partKey, date) {
 
   setDayRecord(date, partKey, values)
   goBack()
-}
-
-function renderProfile() {
-  const user = getUser()
-  const html = `
-    <div class="container">
-      <div class="card profile-card">
-        <label class="avatar-btn">
-          ${user.avatarUrl
-            ? `<img src="${user.avatarUrl}" alt="avatar">`
-            : `<span class="avatar-placeholder">点击设置头像</span>`
-          }
-          <input type="file" accept="image/*" style="display:none" onchange="updateAvatar(this)">
-        </label>
-        <div class="info-row">
-          <span>设置 ID</span>
-          <input type="text" class="info-input" value="${user.id || ''}"
-            placeholder="请输入ID" onchange="updateId(this.value)">
-        </div>
-      </div>
-      <button class="logout-btn" onclick="logout()">退出登录</button>
-    </div>
-  `
-  $('#main').innerHTML = html
-  setHeader('个人', false)
-  setActiveTab('profile')
-}
-
-function updateAvatar(input) {
-  const file = input.files[0]
-  if (!file) return
-  const reader = new FileReader()
-  reader.onload = e => {
-    const user = getUser()
-    user.avatarUrl = e.target.result
-    saveUser(user)
-    renderProfile()
-  }
-  reader.readAsDataURL(file)
-}
-
-function updateId(value) {
-  const user = getUser()
-  user.id = value.trim()
-  saveUser(user)
-}
-
-function logout() {
-  if (!confirm('退出后将重置 ID 和头像，训练记录会保留，确定吗？')) return
-  clearUser()
-  initUser()
-  renderProfile()
 }
 
 function setActiveTab(name) {
