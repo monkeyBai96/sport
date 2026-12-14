@@ -304,7 +304,7 @@ function renderRecordForm(partKey, date) {
             <span>${i.label}</span>
             <div style="display:flex;align-items:center;gap:8px;">
               <input type="checkbox" data-key="${i.key}" ${values[i.key] ? 'checked' : ''}>
-              ${editingMode && i.key.startsWith('custom_') ? `<button type="button" class="btn-delete-item" onclick="deleteItemAndRefresh('${partKey}', '${i.key}', '${date}')" style="background:#ff4d4f;color:white;border:none;border-radius:4px;padding:2px 8px;font-size:12px;cursor:pointer;">❌</button>` : ''}
+              ${editingMode && i.key.startsWith('custom_') ? `<button type="button" onclick="deleteItemAndRefresh('${partKey}', '${i.key}', '${date}')" style="background:#ff4d4f;color:white;border:none;border-radius:4px;padding:4px 8px;font-size:12px;cursor:pointer;">❌</button>` : ''}
             </div>
           </label>
         `).join('')}
@@ -316,7 +316,7 @@ function renderRecordForm(partKey, date) {
         <span class="label">${i.label} ${part.mark}</span>
         <div style="display:flex;align-items:center;gap:8px;">
           <input type="number" min="0" data-key="${i.key}" value="${values[i.key] || ''}" placeholder="0">
-          ${editingMode && i.key.startsWith('custom_') ? `<button type="button" class="btn-delete-item" onclick="deleteItemAndRefresh('${partKey}', '${i.key}', '${date}')" style="background:#ff4d4f;color:white;border:none;border-radius:4px;padding:4px 8px;font-size:12px;cursor:pointer;">❌</button>` : ''}
+          ${editingMode && i.key.startsWith('custom_') ? `<button type="button" onclick="deleteItemAndRefresh('${partKey}', '${i.key}', '${date}')" style="background:#ff4d4f;color:white;border:none;border-radius:4px;padding:4px 8px;font-size:12px;cursor:pointer;">❌</button>` : ''}
         </div>
       </div>
     `).join('')
@@ -352,7 +352,7 @@ function renderRecordForm(partKey, date) {
       <div class="actions">
         <button class="btn-secondary" onclick="clearRecord('${partKey}', '${date}')">清空</button>
         ${editingMode ? `
-          <button class="btn-edit" onclick="toggleEditMode('${partKey}', '${date}')">退出编辑</button>
+          <button class="btn-edit" onclick="toggleEditMode('${partKey}', '${date}')">完成编辑</button>
         ` : `
           <button class="btn-edit" onclick="toggleEditMode('${partKey}', '${date}')">编辑</button>
         `}
@@ -370,14 +370,16 @@ function toggleEditMode(partKey, date) {
 }
 
 function deleteItemAndRefresh(partKey, itemKey, date) {
-  if (!confirm('确定要删除这个项目吗？')) return
+  if (!confirm('确定要永久删除该项目吗？')) return
   removeCustomItem(partKey, itemKey)
-  // 同时从已保存的记录中删除这个条目
+  // 同时从所有日期的记录中删除这个条目
   const records = getRecords()
-  if (records[date] && records[date][partKey]) {
-    delete records[date][partKey][itemKey]
-    saveRecords(records)
+  for (const d in records) {
+    if (records[d][partKey]) {
+      delete records[d][partKey][itemKey]
+    }
   }
+  saveRecords(records)
   // 刷新当前页面
   renderRecordForm(partKey, date)
 }
