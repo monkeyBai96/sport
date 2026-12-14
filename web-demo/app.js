@@ -126,25 +126,25 @@ function renderCalendar() {
 
   let calHtml = ''
   for (let i = 0; i < firstDay; i++) {
-    calHtml += '<div class="cal-day empty"></div>'
+    calHtml += '<div class="day-cell empty"></div>'
   }
   for (let d = 1; d <= daysInMonth; d++) {
     const date = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`
     const records = getDayRecords(date)
-    let dots = ''
+    let marks = ''
     if (records) {
       PARTS.forEach(p => {
         if (records[p.key] && hasValues(records[p.key])) {
-          const cls = p.bold ? 'dot bold' : 'dot'
-          dots += `<span class="${cls}">${p.mark}</span>`
+          const cls = p.bold ? 'mark bold' : 'mark'
+          marks += `<span class="${cls}">${p.mark}</span>`
         }
       })
     }
     const isToday = date === today
     calHtml += `
-      <div class="cal-day ${isToday ? 'today' : ''}" onclick="goDay('${date}')">
+      <div class="day-cell ${isToday ? 'today' : ''}" onclick="goDay('${date}')">
         <span class="day-num">${d}</span>
-        <div class="dots">${dots}</div>
+        <div class="marks">${marks}</div>
       </div>
     `
   }
@@ -152,15 +152,15 @@ function renderCalendar() {
   const html = `
     <div class="container">
       <div class="card">
-        <div class="cal-header">
-          <button class="cal-nav" onclick="changeMonth(-1)">‹</button>
-          <span>${year}年${month}月</span>
-          <button class="cal-nav" onclick="changeMonth(1)">›</button>
+        <div class="calendar-header">
+          <button class="nav-btn" onclick="changeMonth(-1)">‹</button>
+          <span class="month-title">${year}年${month}月</span>
+          <button class="nav-btn" onclick="changeMonth(1)">›</button>
         </div>
-        <div class="cal-weekdays">
+        <div class="weekdays">
           <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
         </div>
-        <div class="cal-grid">${calHtml}</div>
+        <div class="days-grid">${calHtml}</div>
       </div>
     </div>
   `
@@ -275,8 +275,15 @@ function editDayPart(partKey, date) {
   goRecord(partKey, date)
 }
 
+let editingMode = false
+
 function goRecord(partKey, date) {
   date = date || formatDate(new Date())
+  editingMode = false
+  renderRecordForm(partKey, date)
+}
+
+function renderRecordForm(partKey, date) {
   const part = getPartWithCustom(partKey)
   const saved = (getDayRecords(date) || {})[partKey] || {}
   const values = {}
@@ -296,8 +303,8 @@ function goRecord(partKey, date) {
           <label class="switch-row">
             <span>${i.label}</span>
             <div style="display:flex;align-items:center;gap:8px;">
-              <input type="checkbox" data-key="${i.key}" ${values[i.key] ? 'checked' : ''}>
-              ${i.key.startsWith('custom_') ? `<button type="button" class="btn-delete-item" onclick="deleteItemAndRefresh('${partKey}', '${i.key}', '${date}')" style="background:#ff4d4f;color:white;border:none;border-radius:4px;padding:2px 8px;font-size:12px;cursor:pointer;">删除</button>` : ''}
+              <input type="checkbox" data-key="${i.key}" ${values[i.key] ? 'checked' : ''} ${editingMode ? '' : 'disabled'}>
+              ${editingMode && i.key.startsWith('custom_') ? `<button type="button" class="btn-delete-item" onclick="deleteItemAndRefresh('${partKey}', '${i.key}', '${date}')" style="background:#ff4d4f;color:white;border:none;border-radius:4px;padding:2px 8px;font-size:12px;cursor:pointer;">❌</button>` : ''}
             </div>
           </label>
         `).join('')}
@@ -308,41 +315,58 @@ function goRecord(partKey, date) {
       <div class="list-item">
         <span class="label">${i.label} ${part.mark}</span>
         <div style="display:flex;align-items:center;gap:8px;">
-          <input type="number" min="0" data-key="${i.key}" value="${values[i.key] || ''}" placeholder="0">
-          ${i.key.startsWith('custom_') ? `<button type="button" class="btn-delete-item" onclick="deleteItemAndRefresh('${partKey}', '${i.key}', '${date}')" style="background:#ff4d4f;color:white;border:none;border-radius:4px;padding:4px 8px;font-size:12px;cursor:pointer;">删除</button>` : ''}
+          <input type="number" min="0" data-key="${i.key}" value="${values[i.key] || ''}" placeholder="0" ${editingMode ? '' : 'readonly'}>
+          ${editingMode && i.key.startsWith('custom_') ? `<button type="button" class="btn-delete-item" onclick="deleteItemAndRefresh('${partKey}', '${i.key}', '${date}')" style="background:#ff4d4f;color:white;border:none;border-radius:4px;padding:4px 8px;font-size:12px;cursor:pointer;">❌</button>` : ''}
         </div>
       </div>
     `).join('')
+  }
+
+  // 编辑模式下的添加按钮
+  let addBtnHtml = ''
+  if (editingMode) {
+    if (partKey === 'rehab') {
+      addBtnHtml = `
+        <div style="margin-top:16px;border-top:2px solid #07c160;padding-top:16px;">
+          <button type="button" class="btn-edit" onclick="showAddRehabDialog('${partKey}', '${date}')">+ 添加康复项目</button>
+        </div>
+      `
+    } else {
+      addBtnHtml = `
+        <div style="margin-top:16px;border-top:2px solid #07c160;padding-top:16px;">
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="custom-item-input" placeholder="输入项目名称" style="flex:1;padding:8px;border:1px solid #ccc;border-radius:4px;font-size:16px;">
+            <button class="btn-primary" style="width:auto;margin:0;padding:8px 16px;" onclick="addCustomItemToUI('${partKey}', '${date}')">+ 添加</button>
+          </div>
+        </div>
+      `
+    }
   }
 
   const html = `
     <div class="container record-page">
       <div class="card">
         ${formHtml}
-      </div>
-      <div class="card" style="border:2px solid #07c160;">
-        <div style="font-weight:bold;margin-bottom:8px;">新增项目</div>
-        ${partKey === 'rehab' ? `
-          <div style="margin-bottom:8px;">
-            <label style="font-size:14px;color:#666;">选择类型：</label>
-            <select id="custom-group-select" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:4px;font-size:16px;">
-              ${part.groups.map(g => `<option value="${g.group}">${g.group}</option>`).join('')}
-            </select>
-          </div>
-        ` : ''}
-        <div style="display:flex;gap:8px;">
-          <input type="text" id="custom-item-input" placeholder="输入项目名称" style="flex:1;padding:8px;border:1px solid #ccc;border-radius:4px;font-size:16px;">
-          <button class="btn-primary" style="width:auto;margin:0;padding:8px 16px;" onclick="addCustomItemToUI('${partKey}', '${date}')">添加</button>
-        </div>
+        ${addBtnHtml}
       </div>
       <div class="actions">
-        <button class="btn-secondary" onclick="goBack()">取消</button>
+        <button class="btn-secondary" onclick="clearRecord('${partKey}', '${date}')">清空</button>
+        ${editingMode ? `
+          <button class="btn-edit" onclick="toggleEditMode('${partKey}', '${date}')">退出编辑</button>
+        ` : `
+          <button class="btn-edit" onclick="toggleEditMode('${partKey}', '${date}')">编辑</button>
+        `}
         <button class="btn-primary" onclick="saveRecord('${partKey}', '${date}')">保存</button>
       </div>
     </div>
   `
   $('#main').innerHTML = html
   setHeader(`${part.label} ${part.mark}`, true)
+}
+
+function toggleEditMode(partKey, date) {
+  editingMode = !editingMode
+  renderRecordForm(partKey, date)
 }
 
 function deleteItemAndRefresh(partKey, itemKey, date) {
@@ -355,7 +379,54 @@ function deleteItemAndRefresh(partKey, itemKey, date) {
     saveRecords(records)
   }
   // 刷新当前页面
-  goRecord(partKey, date)
+  renderRecordForm(partKey, date)
+}
+
+function showAddRehabDialog(partKey, date) {
+  const part = getPart(partKey)
+  const dialogHtml = `
+    <div style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:9999;" id="add-rehab-dialog">
+      <div style="background:white;padding:20px;border-radius:8px;max-width:90%;width:400px;">
+        <div style="font-weight:bold;margin-bottom:12px;">添加康复项目</div>
+        <div style="margin-bottom:12px;">
+          <label style="font-size:14px;color:#666;">选择类型：</label>
+          <select id="rehab-group-select" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:4px;font-size:16px;">
+            ${part.groups.map(g => `<option value="${g.group}">${g.group}</option>`).join('')}
+          </select>
+        </div>
+        <div style="margin-bottom:16px;">
+          <input type="text" id="rehab-item-input" placeholder="输入项目名称" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:4px;font-size:16px;">
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button onclick="closeRehabDialog()" style="flex:1;padding:10px;background:#fff;border:1px solid #ccc;border-radius:4px;font-size:16px;">取消</button>
+          <button onclick="addRehabItemFromDialog('${partKey}', '${date}')" style="flex:1;padding:10px;background:#07c160;color:white;border:none;border-radius:4px;font-size:16px;">添加</button>
+        </div>
+      </div>
+    </div>
+  `
+  document.body.insertAdjacentHTML('beforeend', dialogHtml)
+}
+
+function closeRehabDialog() {
+  const dialog = document.getElementById('add-rehab-dialog')
+  if (dialog) dialog.remove()
+}
+
+function addRehabItemFromDialog(partKey, date) {
+  const labelInput = document.getElementById('rehab-item-input')
+  const groupSelect = document.getElementById('rehab-group-select')
+  const label = labelInput.value.trim()
+  const group = groupSelect.value
+
+  if (!label) {
+    alert('请输入项目名称')
+    return
+  }
+
+  addCustomItemToPart(partKey, label, group)
+  closeRehabDialog()
+  // 刷新当前页面以显示新项目
+  renderRecordForm(partKey, date)
 }
 
 function addCustomItemToUI(partKey, date) {
@@ -366,15 +437,19 @@ function addCustomItemToUI(partKey, date) {
     return
   }
 
-  let group = null
-  if (partKey === 'rehab') {
-    const groupSelect = $('#custom-group-select')
-    group = groupSelect.value
-  }
-
-  addCustomItemToPart(partKey, label, group)
+  addCustomItemToPart(partKey, label, null)
   // 刷新当前页面以显示新项目
-  goRecord(partKey, date)
+  renderRecordForm(partKey, date)
+}
+
+function clearRecord(partKey, date) {
+  if (!confirm('确定要清空该记录吗？')) return
+  const records = getRecords()
+  if (records[date]) {
+    delete records[date][partKey]
+    saveRecords(records)
+  }
+  renderRecordForm(partKey, date)
 }
 
 function saveRecord(partKey, date) {
