@@ -1,6 +1,6 @@
 {
   "appId": "com.example.sportrecord",
-  "appName": "训练记录",
+  "appName": "训练记录 Pro",
   "webDir": "dist",
   "bundledWebRuntime": false,
   "server": {

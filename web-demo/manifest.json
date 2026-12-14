@@ -1,6 +1,6 @@
 {
-  "name": "训练记录",
-  "short_name": "训练记录",
+  "name": "训练记录 Pro",
+  "short_name": "训练记录 Pro",
   "description": "胸肩背腿核心手臂康复训练记录",
   "start_url": "./index.html",
   "display": "standalone",
